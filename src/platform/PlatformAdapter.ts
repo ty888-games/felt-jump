@@ -376,23 +376,15 @@ class PlatformAdapter {
       .catch(() => {});
   }
 
-  /**
-   * 同步顶层保存海报（严格遵守小红书 JS-MEDIA-001：必须在 click 监听回调同步顶层直接调用！）
-   */
-  savePosterSync(fallbackDataUrl: string, filename: string, onStatus: (msg: string) => void): void {
-    if (BUILD_PLATFORM === 'xhs') {
-      const mt = getXhsMiniTool();
-      if (!mt || typeof mt.saveImageToPhotosAlbum !== 'function') {
-        onStatus('当前环境暂不支持一键存相册');
-        return;
-      }
-      const filePath = this.preparedPosterPath || fallbackDataUrl;
-      mt.saveImageToPhotosAlbum({ filePath })
-        .then(() => onStatus('战绩海报已保存至相册！'))
-        .catch(() => onStatus('相册权限未开启，请重试'));
-      return;
-    }
+  /** 读取已预写好的临时海报路径（供 click 监听内直接调用 saveImageToPhotosAlbum，满足 JS-MEDIA-001 静态检查） */
+  getPreparedPosterPath(): string | null {
+    return this.preparedPosterPath;
+  }
 
+  /**
+   * Web 端下载海报（小红书端的 saveImageToPhotosAlbum 已直接放在 click 监听回调顶层以通过静态审计）
+   */
+  downloadPosterWeb(fallbackDataUrl: string, filename: string, onStatus: (msg: string) => void): void {
     if (BUILD_PLATFORM === 'web') {
       try {
         const a = document.createElement('a');

@@ -563,14 +563,29 @@ function syncMoveAxis(): void {
   game.moveAxis = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
 }
 
-// 严格遵守小红书 JS-MEDIA-001：saveImageToPhotosAlbum 必须在 click 监听同步顶层直接触发！
+// 严格遵守小红书 JS-MEDIA-001：saveImageToPhotosAlbum 必须直接内联在 click 监听回调同步顶层！
 canvas.addEventListener('click', (e) => {
   if (game.mode !== 'over' || wardrobe.open || rankBoard.open) return;
   const w = clientToWorld(e.clientX, e.clientY);
   computeUiRects(getViewport());
   if (pointInRect(w.x, w.y, btnSave)) {
     const url = ensurePoster();
-    platform.savePosterSync(url, `felt-jump-${game.score}.png`, (msg) => showStatusTip(msg));
+    if (platform.isXhs) {
+      const mt = (
+        window as unknown as {
+          xhs?: { miniTool?: { saveImageToPhotosAlbum?: (o: { filePath: string }) => Promise<unknown> } };
+        }
+      ).xhs?.miniTool;
+      if (mt && typeof mt.saveImageToPhotosAlbum === 'function') {
+        mt.saveImageToPhotosAlbum({ filePath: platform.getPreparedPosterPath() || url })
+          .then(() => showStatusTip('战绩海报已保存至相册！'))
+          .catch(() => showStatusTip('相册权限未开启，请重试'));
+      } else {
+        showStatusTip('当前环境暂不支持一键存相册');
+      }
+    } else {
+      platform.downloadPosterWeb(url, `felt-jump-${game.score}.png`, (msg) => showStatusTip(msg));
+    }
   }
 });
 
