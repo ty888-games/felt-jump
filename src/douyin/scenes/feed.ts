@@ -127,10 +127,10 @@ export function createScene(): DouyinScene {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = theme.tagText;
       ctx.font = `900 72px ${app.font}`;
-      ctx.fillText('绒毛奇遇', tagX + tagW * 0.5, tagY + 72);
+      ctx.fillText('跳出大气层', tagX + tagW * 0.5, tagY + 72);
       ctx.fillStyle = theme.tagSubText;
       ctx.font = `700 28px ${app.font}`;
-      ctx.fillText('点一下让小动物蹦高高', tagX + tagW * 0.5, tagY + 132);
+      ctx.fillText('点一下让小萌兽冲上云端', tagX + tagW * 0.5, tagY + 132);
 
       // 次级按钮：换装预览（视觉权重明显低于底部主入口按钮）
       app.renderer.drawFeltButton(
@@ -155,7 +155,7 @@ export function createScene(): DouyinScene {
         ctaRect.y,
         ctaRect.w,
         ctaRect.h,
-        '开启绒毛冒险',
+        '开启冲天冒险',
         theme.primaryBtnBg,
         theme.primaryBtnShadow,
         theme.primaryBtnText,

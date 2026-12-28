@@ -64,7 +64,7 @@ export function generateResultPoster(renderer: FeltRenderer, info: PosterPayload
 
   ctx.fillStyle = theme.tagText;
   ctx.font = `900 54px ${info.fontFamily}`;
-  ctx.fillText('绒毛奇遇', W * 0.5, 136);
+  ctx.fillText('跳出大气层', W * 0.5, 136);
 
   ctx.fillStyle = theme.tagSubText;
   ctx.font = `700 22px ${info.fontFamily}`;

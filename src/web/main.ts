@@ -304,9 +304,9 @@ function drawOverlay(): void {
     context.lineJoin = 'round';
     context.lineWidth = 10;
     context.strokeStyle = 'rgba(255, 250, 240, 0.94)';
-    context.strokeText('绒毛奇遇', WORLD_W * 0.5, titleY);
+    context.strokeText('跳出大气层', WORLD_W * 0.5, titleY);
     context.fillStyle = theme.tagText;
-    context.fillText('绒毛奇遇', WORLD_W * 0.5, titleY);
+    context.fillText('跳出大气层', WORLD_W * 0.5, titleY);
 
     context.font = `700 15px ${FONT_FAMILY}`;
     const subText = pkChallenge
@@ -523,8 +523,8 @@ function handleButtonAction(btn: ButtonId): void {
     const charName = skinManager.getCharacter().name;
     void platform
       .postXhsNote({
-        title: `绒毛奇遇跳了${game.score}分`,
-        content: `用「${charName}」在《绒毛奇遇》拿到了 ${game.score} 分，快来挑战我吧！`,
+        title: `跳出大气层跳了${game.score}分`,
+        content: `用「${charName}」在《跳出大气层》拿到了 ${game.score} 分，快来挑战我吧！`,
         fallbackDataUrl: url,
       })
       .then((msg) => showStatusTip(msg));

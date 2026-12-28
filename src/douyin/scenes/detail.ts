@@ -279,9 +279,9 @@ export function createScene(): DouyinScene {
         ctx.lineJoin = 'round';
         ctx.lineWidth = 16;
         ctx.strokeStyle = 'rgba(255, 250, 240, 0.94)';
-        ctx.strokeText('绒毛奇遇', app.W * 0.5, titleY);
+        ctx.strokeText('跳出大气层', app.W * 0.5, titleY);
         ctx.fillStyle = theme.tagText;
-        ctx.fillText('绒毛奇遇', app.W * 0.5, titleY);
+        ctx.fillText('跳出大气层', app.W * 0.5, titleY);
 
         ctx.font = `700 28px ${app.font}`;
         const subText =

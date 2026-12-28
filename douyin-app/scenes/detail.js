@@ -1,8 +1,8 @@
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
-import { p as pointInRect, r as roundRectPath, f as formatScore, W as WORLD_W } from "../chunks/GameEngine--SzX2jtv.js";
-import { s as skinManager } from "../chunks/registry-DhYoMMRl.js";
+import { p as pointInRect, r as roundRectPath, f as formatScore, W as WORLD_W } from "../chunks/GameEngine-BIjkTD6K.js";
+import { s as skinManager } from "../chunks/registry-v9PelDrq.js";
 class WardrobeView {
   constructor() {
     __publicField(this, "open", false);
@@ -44,9 +44,9 @@ class WardrobeView {
     const gridBottom = this.backRect.y - 12 * s;
     const gridH = Math.max(200 * s, gridBottom - gridTop);
     const isChar = this.tab === "character";
-    const cols = isChar ? 3 : 2;
+    const cols = isChar ? 4 : 2;
     const rows = isChar ? 4 : 3;
-    const gap = (isChar ? 7 : 10) * s;
+    const gap = (isChar ? 6 : 10) * s;
     const cellW = (cardW - 28 * s - gap * (cols - 1)) / cols;
     const cellH = (gridH - gap * (rows - 1)) / rows;
     const items = isChar ? skinManager.getCharacters() : skinManager.getThemes();
@@ -171,19 +171,19 @@ class WardrobeView {
       if (this.tab === "character") {
         const ch = chars.find((c) => c.id === id);
         if (ch) {
-          const previewScale = Math.min(rect.h / 118, rect.w / 108) * 0.86;
+          const previewScale = Math.min(rect.h / 116, rect.w / 96) * 0.9;
           renderer.drawCharacterPreview(
             ctx,
             ch,
             rect.x + rect.w * 0.5,
-            rect.y + dy + rect.h * 0.44,
+            rect.y + dy + rect.h * 0.42,
             previewScale,
             time + i * 0.55
           );
           ctx.fillStyle = theme.tagText;
-          ctx.font = `800 ${Math.round(11.5 * s)}px ${bounds.fontFamily}`;
+          ctx.font = `800 ${Math.round(10.5 * s)}px ${bounds.fontFamily}`;
           ctx.textAlign = "center";
-          ctx.fillText(ch.name, rect.x + rect.w * 0.5, rect.y + dy + rect.h - 14 * s);
+          ctx.fillText(ch.name, rect.x + rect.w * 0.5, rect.y + dy + rect.h - 13 * s);
         }
       } else {
         const th = themes.find((t) => t.id === id);
@@ -482,9 +482,9 @@ function createScene() {
         ctx.lineJoin = "round";
         ctx.lineWidth = 16;
         ctx.strokeStyle = "rgba(255, 250, 240, 0.94)";
-        ctx.strokeText("绒毛奇遇", app.W * 0.5, titleY);
+        ctx.strokeText("跳出大气层", app.W * 0.5, titleY);
         ctx.fillStyle = theme.tagText;
-        ctx.fillText("绒毛奇遇", app.W * 0.5, titleY);
+        ctx.fillText("跳出大气层", app.W * 0.5, titleY);
         ctx.font = `700 28px ${app.font}`;
         const subText = `${charSkin.name} × ${theme.name}` + (app.store.best > 0 ? ` · 最高 ${formatScore(app.store.best)}` : "");
         if (isLightPaper) {
