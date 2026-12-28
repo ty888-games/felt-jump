@@ -1,0 +1,25 @@
+{
+  "name": "felt-jump",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "gen:audio": "node scripts/generate-audio.mjs",
+    "fetch:assets": "node scripts/fetch-assets.mjs",
+    "build": "tsc --noEmit && VITE_PLATFORM=web vite build",
+    "build:web": "tsc --noEmit && VITE_PLATFORM=web vite build",
+    "build:xhs": "tsc --noEmit && VITE_PLATFORM=xhs vite build",
+    "audit:xhs": "node scripts/audit-xhs.mjs ./dist-xhs",
+    "pack:xhs": "npm run build:xhs && npm run audit:xhs && rm -f ./felt-jump-xhs.zip && (cd dist-xhs && zip -r ../felt-jump-xhs.zip . -x '*.DS_Store' '*.map') && node scripts/audit-xhs.mjs ./felt-jump-xhs.zip",
+    "build:douyin": "rm -rf ./douyin-app/chunks && tsc --noEmit && vite build --config vite.douyin.config.ts",
+    "check:douyin": "douyin-interact-bridge-cli check ./douyin-app --json",
+    "pack:douyin": "npm run build:douyin && douyin-interact-bridge-cli pack ./douyin-app --out ./felt-jump-douyin.zip --json",
+    "preview:douyin": "douyin-interact-bridge-cli preview ./felt-jump-douyin.zip --scene feed --no-open"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

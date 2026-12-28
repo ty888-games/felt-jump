@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>绒毛奇遇 · Felt Workshop</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        height: 100vh;
+        overflow: hidden;
+        background-color: #d8c7ad;
+        background-image:
+          radial-gradient(rgba(120, 92, 62, 0.14) 1px, transparent 1px),
+          linear-gradient(160deg, #e7d9c2 0%, #cfbda1 100%);
+        background-size: 18px 18px, 100% 100%;
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: none;
+      }
+
+      #app {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      #stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #9cc6da;
+      }
+
+      #game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      @media (min-width: 600px) and (min-height: 600px) {
+        #stage {
+          box-shadow:
+            0 18px 48px rgba(72, 48, 28, 0.28),
+            0 0 0 8px rgba(247, 240, 226, 0.92),
+            0 0 0 10px rgba(145, 114, 82, 0.45);
+          border-radius: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <canvas id="game-canvas"></canvas>
+      </div>
+    </div>
+    <script type="module" src="/src/web/main.ts"></script>
+  </body>
+</html>

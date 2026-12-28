@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-xhs/
+*.zip
+.DS_Store
+douyin-app/.douyin-interact-bridge-cli/
+publish-assets/
