@@ -55,8 +55,10 @@ const game = new GameEngine({
 let canvasW = 420;
 let canvasH = 910;
 let dpr = 1;
+let topBarCss = 0;
 let safeTopCss = 0;
 let safeBottomCss = 0;
+let xhsTopBarInset = 0;
 let xhsSafeInsetTop = 0;
 let xhsSafeInsetBottom = 0;
 let paused = false;
@@ -71,6 +73,7 @@ function isIosTallScreen(): boolean {
 
 function updateSafeInsets(): void {
   if (window.innerWidth >= 600) {
+    topBarCss = 0;
     safeTopCss = 0;
     safeBottomCss = 0;
     return;
@@ -84,11 +87,13 @@ function updateSafeInsets(): void {
   }
   const tall = isIosTallScreen();
   if (platform.isXhs) {
-    // 小红书全屏端：叠加宿主顶部返回/胶囊条高度，确保 iPhone 刘海/灵动岛下左上角按钮完全可点
-    safeTopCss = Math.max(xhsSafeInsetTop, cssTop > 0 ? cssTop + 48 : 0, tall ? 108 : 96);
+    // 左上角操作行与小红书右侧胶囊齐平，局内 HUD/标题/弹窗避开胶囊底部
+    topBarCss = xhsTopBarInset > 0 ? xhsTopBarInset : cssTop > 0 ? cssTop + 4 : tall ? 56 : 16;
+    safeTopCss = Math.max(xhsSafeInsetTop, topBarCss + 42, tall ? 100 : 62);
     safeBottomCss = Math.max(xhsSafeInsetBottom, cssBottom, tall ? 24 : 8);
   } else {
-    safeTopCss = cssTop > 0 ? cssTop + 6 : tall ? 54 : 0;
+    topBarCss = cssTop > 0 ? cssTop + 6 : tall ? 52 : 8;
+    safeTopCss = topBarCss;
     safeBottomCss = Math.max(cssBottom, tall ? 24 : 0);
   }
 }
@@ -158,7 +163,7 @@ function clientToWorld(clientX: number, clientY: number): { x: number; y: number
 }
 
 function getWardrobeBounds(vp: { safeTop: number; safeBottom: number; visibleTop: number; visibleBottom: number }) {
-  const topY = Math.max(vp.visibleTop + 62, vp.safeTop + 56);
+  const topY = Math.max(vp.visibleTop + 58, vp.safeTop + 8);
   const bottomY = Math.min(vp.visibleBottom - 10, vp.safeBottom - 10);
   return {
     x: 0,
@@ -170,22 +175,34 @@ function getWardrobeBounds(vp: { safeTop: number; safeBottom: number; visibleTop
   };
 }
 
-function computeUiRects(vp: { safeTop: number; safeBottom: number; visibleTop: number; visibleBottom: number }): void {
-  const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
+function computeUiRects(vp: {
+  scale: number;
+  safeTop: number;
+  safeBottom: number;
+  visibleTop: number;
+  visibleBottom: number;
+}): void {
+  const topBarY = vp.visibleTop + Math.max(12, (topBarCss * dpr) / Math.max(vp.scale, 0.001));
+  const hudTopY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
 
-  // 左上角：独立的「角色」与「背景」两个入口 + 精致喇叭静音按钮（加大热区方便刘海屏下拇指点击）
-  btnRole = { x: 34, y: topY + 2, w: 68, h: 40 };
-  btnBg = { x: 108, y: topY + 2, w: 68, h: 40 };
-  btnSound = { x: 182, y: topY + 2, w: 40, h: 40 };
-
-  // 右上角计分牌下方的「榜单」入口（仅小红书且权限可用时展示）
-  btnRank = { x: WORLD_W - 16 - 78, y: topY + 56, w: 78, h: 34 };
+  // 左上角：与小红书右侧胶囊水平齐平的双入口 + 静音（左起 x=16，右端 x=194 绝不碰右侧胶囊）
+  btnRole = { x: 16, y: topBarY, w: 64, h: 36 };
+  btnBg = { x: 86, y: topBarY, w: 64, h: 36 };
+  btnSound = { x: 156, y: topBarY, w: 38, h: 36 };
 
   // 主行动按钮放在底部安全区上方，避开 iPhone Home 指示条
   const playW = 240;
   const playH = 58;
   const playY = Math.min(vp.visibleBottom - 114, vp.safeBottom - 114);
   btnPlay = { x: (WORLD_W - playW) * 0.5, y: playY, w: playW, h: playH };
+
+  // 「全民排行」金色醒目入口（仅小红书且权限可用时展示）
+  if (game.mode === 'over') {
+    const resY = hudTopY + 72;
+    btnRank = { x: (WORLD_W - 190) * 0.5, y: resY + 124, w: 190, h: 40 };
+  } else {
+    btnRank = { x: (WORLD_W - 190) * 0.5, y: playY - 56, w: 190, h: 44 };
+  }
 
   // 结算态平台差异化快捷操作条
   const actionY = playY - 56;
@@ -204,7 +221,12 @@ function computeUiRects(vp: { safeTop: number; safeBottom: number; visibleTop: n
   }
 }
 
-function drawTopLeftControls(): void {
+function getPlayingSoundRect(vp: { safeTop: number; visibleTop: number }): HitRect {
+  const hudTopY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
+  return { x: 116, y: hudTopY + 3, w: 38, h: 36 };
+}
+
+function drawTopLeftControls(vp: { safeTop: number; visibleTop: number }): void {
   const theme = skinManager.getTheme();
 
   if (game.mode !== 'playing') {
@@ -258,13 +280,14 @@ function drawTopLeftControls(): void {
       theme.tagText
     );
   } else {
-    // 局内左上角仅保留小巧静音开关
+    // 局内左上角紧挨星星卡片右侧放置静音开关，避开顶部胶囊
+    const sr = getPlayingSoundRect(vp);
     renderer.drawFeltButton(
       context,
-      btnSound.x - 42,
-      btnSound.y,
-      btnSound.w,
-      btnSound.h,
+      sr.x,
+      sr.y,
+      sr.w,
+      sr.h,
       '',
       sound.isEnabled() ? theme.tagBg : 'rgba(205, 194, 178, 0.9)',
       theme.tagBorder,
@@ -275,27 +298,24 @@ function drawTopLeftControls(): void {
     );
     renderer.drawSpeakerIcon(
       context,
-      btnSound.x - 42 + btnSound.w * 0.5,
-      btnSound.y + btnSound.h * 0.5,
+      sr.x + sr.w * 0.5,
+      sr.y + sr.h * 0.5,
       sound.isEnabled(),
       theme.tagText
     );
   }
 
-  // 小红书排行榜入口（仅可用时展示）
-  if (game.mode !== 'playing' && !wardrobe.open && platform.canShowRankBoard()) {
-    renderer.drawFeltButton(
+  // 小红书「全民排行」金色醒目入口（仅可用时展示）
+  if (game.mode !== 'playing' && !wardrobe.open && !rankBoard.open && platform.canShowRankBoard()) {
+    renderer.drawRankCtaButton(
       context,
       btnRank.x,
       btnRank.y,
       btnRank.w,
       btnRank.h,
-      '排行榜',
-      theme.tagBg,
-      theme.tagBorder,
-      theme.tagText,
+      '全民排行',
+      game.time,
       FONT_FAMILY,
-      12,
       pressedBtn === 'rank'
     );
   }
@@ -309,8 +329,8 @@ function drawOverlay(): void {
 
   context.setTransform(vp.scale, 0, 0, vp.scale, vp.offsetX, vp.offsetY);
 
-  // 左上角双入口 + 静音 +（小红书）榜单
-  drawTopLeftControls();
+  // 左上角双入口 + 静音 +（小红书）全民排行
+  drawTopLeftControls(vp);
 
   if (game.mode === 'playing') {
     return;
@@ -328,8 +348,8 @@ function drawOverlay(): void {
   }
 
   const isReady = game.mode === 'ready';
-  const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
-  const availH = Math.max(460, vp.safeBottom - topY);
+  const hudTopY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
+  const availH = Math.max(460, vp.safeBottom - hudTopY);
   const isLightPaper =
     theme.decorStyle === 'doodle' || (theme.decorStyle === 'ink' && game.altitudeStageIndex < 3);
 
@@ -338,7 +358,7 @@ function drawOverlay(): void {
 
   if (isReady) {
     // 开放舞台风格：无弹窗底框！标题动态适配安全区高度，避免与刘海/按钮重叠
-    const titleY = topY + Math.min(116, Math.max(78, availH * 0.155));
+    const titleY = hudTopY + Math.min(84, Math.max(58, availH * 0.115));
     context.font = `900 54px ${FONT_FAMILY}`;
     context.lineJoin = 'round';
     context.lineWidth = 10;
@@ -363,7 +383,7 @@ function drawOverlay(): void {
     }
   } else {
     // 轻量结算信息条（无全屏大弹窗遮挡）
-    const resY = topY + 86;
+    const resY = hudTopY + 72;
     context.font = `800 18px ${FONT_FAMILY}`;
     const headline = game.isNewBest ? '刷新最高纪录！' : '哎呀，掉出工坊啦';
     if (!isLightPaper) {
@@ -493,7 +513,7 @@ function drawOverlay(): void {
 }
 
 function getActiveSoundRect(): HitRect {
-  return game.mode === 'playing' ? { x: btnSound.x - 42, y: btnSound.y, w: btnSound.w, h: btnSound.h } : btnSound;
+  return game.mode === 'playing' ? getPlayingSoundRect(getViewport()) : btnSound;
 }
 
 function hitButtons(wx: number, wy: number): ButtonId {
@@ -846,7 +866,8 @@ platform
     pkChallenge = await platform.readLaunchPkSnapshot();
     const xhsInsets = await platform.readXhsSafeInsets();
     if (xhsInsets) {
-      xhsSafeInsetTop = xhsInsets.top;
+      xhsTopBarInset = xhsInsets.top;
+      xhsSafeInsetTop = xhsInsets.hudTop;
       xhsSafeInsetBottom = xhsInsets.bottom;
       updateSafeInsets();
     }

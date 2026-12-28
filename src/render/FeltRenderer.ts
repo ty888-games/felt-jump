@@ -261,10 +261,7 @@ export class FeltRenderer {
     // 3. 视差装饰层（纸星 + 虚线针脚 + 毛毡白云）
     this.drawBgDecor(ctx, game, theme, vp, alt.nightAlpha);
 
-    // 4. 左侧标尺 / 笔记本红装订线 / 水墨标尺
-    this.drawLeftBorderDecor(ctx, game, theme, vp);
-
-    // 5. 游戏世界主体
+    // 4. 游戏世界主体（已去除左右标尺，保持画面清爽通透）
     ctx.save();
     ctx.translate(0, -game.cameraY);
 
@@ -515,63 +512,6 @@ export class FeltRenderer {
     ctx.bezierCurveTo(ox + 28 * s, oy - 18 * s, ox + 38 * s, oy - 4 * s, ox + 34 * s, oy + 4 * s);
     ctx.bezierCurveTo(ox + 44 * s, oy + 6 * s, ox + 42 * s, oy + 18 * s, ox + 28 * s, oy + 18 * s);
     ctx.closePath();
-  }
-
-  private drawLeftBorderDecor(ctx: CanvasRenderingContext2D, game: GameEngine, theme: ThemeSkin, vp: RenderViewport): void {
-    const topWorldY = vp.visibleTop - 20;
-    const bottomWorldY = vp.visibleBottom + 20;
-
-    if (theme.decorStyle === 'doodle') {
-      // 经典活页本左侧红装订竖线 + 装订圆孔
-      ctx.strokeStyle = theme.ribDark;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(34, topWorldY);
-      ctx.lineTo(34, bottomWorldY);
-      ctx.stroke();
-
-      const holeStep = 148;
-      const startY = Math.floor((game.cameraY + topWorldY) / holeStep) * holeStep;
-      for (let wy = startY; wy <= game.cameraY + bottomWorldY + holeStep; wy += holeStep) {
-        const sy = wy - game.cameraY;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.strokeStyle = 'rgba(130, 122, 108, 0.45)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(16, sy, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      return;
-    }
-
-    // felt 木质标尺 / ink 极简宣纸竹尺
-    const rw = theme.decorStyle === 'ink' ? 18 : 24;
-    ctx.fillStyle = theme.shadowColor;
-    ctx.fillRect(rw, topWorldY, theme.decorStyle === 'ink' ? 3 : 5, bottomWorldY - topWorldY);
-
-    ctx.fillStyle = theme.rulerBg;
-    ctx.fillRect(0, topWorldY, rw, bottomWorldY - topWorldY);
-    ctx.fillStyle = theme.rulerEdge;
-    ctx.fillRect(rw - 2.5, topWorldY, 2.5, bottomWorldY - topWorldY);
-
-    const step = 12;
-    const startWorld = Math.floor((game.cameraY + topWorldY) / step) * step;
-    const endWorld = game.cameraY + bottomWorldY + step;
-    ctx.strokeStyle = theme.rulerTick;
-
-    for (let wy = startWorld; wy <= endWorld; wy += step) {
-      const sy = wy - game.cameraY;
-      const idx = Math.round(wy / step);
-      const isMajor = idx % 10 === 0;
-      const isMid = idx % 5 === 0;
-      const tickW = (isMajor ? 13 : isMid ? 9 : 5) * (theme.decorStyle === 'ink' ? 0.75 : 1);
-      ctx.lineWidth = isMajor ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.moveTo(rw - 2.5 - tickW, sy);
-      ctx.lineTo(rw - 2.5, sy);
-      ctx.stroke();
-    }
   }
 
   private drawPlatform(ctx: CanvasRenderingContext2D, plat: Platform, theme: ThemeSkin): void {
@@ -2285,15 +2225,15 @@ export class FeltRenderer {
     vp: RenderViewport,
     stageName: string
   ): void {
-    const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 12);
+    const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
 
-    this.drawStitchedTag(ctx, 34, topY, 92, 42, theme);
-    this.drawPaperStar(ctx, 56, topY + 21, 9, -0.1, theme.starColor, 'rgba(0,0,0,0)', theme.starEdge);
+    this.drawStitchedTag(ctx, 16, topY, 92, 42, theme);
+    this.drawPaperStar(ctx, 38, topY + 21, 9, -0.1, theme.starColor, 'rgba(0,0,0,0)', theme.starEdge);
     ctx.fillStyle = theme.tagText;
     ctx.font = `800 18px ${vp.fontFamily}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(game.starsRun), 72, topY + 22);
+    ctx.fillText(String(game.starsRun), 54, topY + 22);
 
     const scoreW = 132;
     const scoreX = WORLD_W - scoreW - 16;
@@ -2435,5 +2375,144 @@ export class FeltRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w * 0.5, y + dy + h * 0.5 + 1);
+  }
+
+  /**
+   * 醒目金色「全民排行」入口按钮（呼吸微光 + 斜向扫光 + 奖杯图标 + 冲榜角标）
+   */
+  drawRankCtaButton(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    time: number,
+    fontFamily: string,
+    pressed = false
+  ): void {
+    const dy = pressed ? 2.5 : 0;
+    const r = h * 0.5;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3.4);
+
+    // 柔和金色呼吸外光晕
+    ctx.save();
+    ctx.globalAlpha = 0.22 + pulse * 0.22;
+    ctx.fillStyle = '#ffe56b';
+    roundRectPath(ctx, x - 4, y + dy - 4, w + 8, h + 10, r + 4);
+    ctx.fill();
+    ctx.restore();
+
+    // 立体深焦糖底座
+    ctx.fillStyle = '#c26d0f';
+    roundRectPath(ctx, x, y + 4, w, h, r);
+    ctx.fill();
+
+    // 暖阳金色渐变主体
+    const grad = ctx.createLinearGradient(x, y + dy, x, y + dy + h);
+    grad.addColorStop(0, '#ffe470');
+    grad.addColorStop(0.55, '#ffc93c');
+    grad.addColorStop(1, '#f5a623');
+    ctx.fillStyle = grad;
+    roundRectPath(ctx, x, y + dy, w, h, r);
+    ctx.fill();
+
+    // 裁剪斜向扫光动画
+    ctx.save();
+    roundRectPath(ctx, x, y + dy, w, h, r);
+    ctx.clip();
+    const sweepT = (time * 0.42) % 2.4;
+    if (sweepT < 1.0) {
+      const sx = x - 40 + sweepT * (w + 80);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.beginPath();
+      ctx.moveTo(sx, y + dy - 6);
+      ctx.lineTo(sx + 26, y + dy - 6);
+      ctx.lineTo(sx + 4, y + dy + h + 6);
+      ctx.lineTo(sx - 22, y + dy + h + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 奶油白内缝线描边
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 251, 236, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4.5, 3]);
+    roundRectPath(ctx, x + 4.5, y + dy + 4.5, w - 9, h - 9, r - 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 左侧精致矢量奖杯图标
+    const tx = x + 30;
+    const ty = y + dy + h * 0.5;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.strokeStyle = '#7a3d00';
+    ctx.lineWidth = 1.8;
+    ctx.fillStyle = '#fff3b8';
+    // 双耳
+    ctx.beginPath();
+    ctx.arc(-7.5, -3.5, 3.8, Math.PI * 0.5, Math.PI * 1.55);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(7.5, -3.5, 3.8, -Math.PI * 0.55, Math.PI * 0.5);
+    ctx.stroke();
+    // 杯身
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -8.5);
+    ctx.lineTo(6.5, -8.5);
+    ctx.lineTo(5.2, -0.5);
+    ctx.quadraticCurveTo(0, 4.2, -5.2, -0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // 杯柱与底座
+    ctx.fillStyle = '#8e4800';
+    ctx.fillRect(-1.8, 3, 3.6, 4);
+    roundRectPath(ctx, -6, 6.5, 12, 3.2, 1.5);
+    ctx.fill();
+    // 高光点
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(-2.5, -5.2, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 中央深棕粗体文案
+    ctx.fillStyle = '#5c2f00';
+    ctx.font = `900 ${Math.round(h * 0.41)}px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w * 0.5 + 6, y + dy + h * 0.5 + 1);
+
+    // 右侧小箭头 ›
+    ctx.strokeStyle = '#7a3d00';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + w - 22, y + dy + h * 0.5 - 5);
+    ctx.lineTo(x + w - 16, y + dy + h * 0.5);
+    ctx.lineTo(x + w - 22, y + dy + h * 0.5 + 5);
+    ctx.stroke();
+
+    // 右上角珊瑚红「冲榜」小徽标
+    const badgeW = 36;
+    const badgeH = 18;
+    const bx = x + w - badgeW - 6;
+    const by = y + dy - 9;
+    ctx.fillStyle = '#eb5241';
+    ctx.strokeStyle = '#fffaf0';
+    ctx.lineWidth = 1.6;
+    roundRectPath(ctx, bx, by, badgeW, badgeH, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 10px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('冲榜', bx + badgeW * 0.5, by + badgeH * 0.5 + 0.5);
   }
 }

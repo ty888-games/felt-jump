@@ -171,8 +171,8 @@ class PlatformAdapter {
     }
   }
 
-  /** 探测小红书容器窗口安全区与宿主顶部胶囊底部位置（CSS px），不支持时返回 null */
-  async readXhsSafeInsets(): Promise<{ top: number; bottom: number } | null> {
+  /** 探测小红书容器窗口安全区与宿主顶部胶囊位置（CSS px），不支持时返回 null */
+  async readXhsSafeInsets(): Promise<{ top: number; hudTop: number; bottom: number } | null> {
     if (BUILD_PLATFORM !== 'xhs') return null;
     const mt = getXhsMiniTool();
     if (!mt || typeof mt.getWindowInfo !== 'function') return null;
@@ -182,19 +182,32 @@ class PlatformAdapter {
       const safeArea = info.safeArea as { top?: number; bottom?: number } | undefined;
       const winH = Number(info.windowHeight || info.screenHeight || 0);
       const statusBarH = Number(info.statusBarHeight || 0);
-      const menuBtn = (info.menuButton || info.capsule || info.capsuleRect) as { bottom?: number } | undefined;
+      const menuBtn = (info.menuButton || info.capsule || info.capsuleRect) as
+        | { top?: number; bottom?: number }
+        | undefined;
       const navH = Number(info.navigationBarHeight || 0);
-      let top = 0;
-      if (safeArea && Number.isFinite(Number(safeArea.top))) top = Math.max(top, Number(safeArea.top));
-      if (Number.isFinite(statusBarH) && statusBarH > 0) top = Math.max(top, statusBarH);
-      if (menuBtn && Number.isFinite(Number(menuBtn.bottom))) top = Math.max(top, Number(menuBtn.bottom) + 6);
-      if (Number.isFinite(navH) && navH > 0) top = Math.max(top, statusBarH + navH);
+
+      let statusTop = 0;
+      if (safeArea && Number.isFinite(Number(safeArea.top))) statusTop = Math.max(statusTop, Number(safeArea.top));
+      if (Number.isFinite(statusBarH) && statusBarH > 0) statusTop = Math.max(statusTop, statusBarH);
+
+      const capsuleTop =
+        menuBtn && Number.isFinite(Number(menuBtn.top)) && Number(menuBtn.top) > 0
+          ? Number(menuBtn.top)
+          : statusTop + 4;
+
+      let capsuleBottom = 0;
+      if (menuBtn && Number.isFinite(Number(menuBtn.bottom)) && Number(menuBtn.bottom) > 0) {
+        capsuleBottom = Number(menuBtn.bottom);
+      } else {
+        capsuleBottom = Math.max(statusTop + 40, navH > 0 ? statusTop + navH : 0);
+      }
 
       let bottom = 0;
       if (winH > 0 && safeArea && Number.isFinite(Number(safeArea.bottom))) {
         bottom = Math.max(0, winH - Number(safeArea.bottom));
       }
-      return { top, bottom };
+      return { top: capsuleTop, hudTop: capsuleBottom + 8, bottom };
     } catch {
       return null;
     }

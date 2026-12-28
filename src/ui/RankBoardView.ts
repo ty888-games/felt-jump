@@ -103,7 +103,7 @@ export class RankBoardView {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = theme.tagText;
     ctx.font = `900 22px ${fontFamily}`;
-    ctx.fillText('跳跃排行榜', lay.cardX + lay.cardW * 0.5, lay.cardY + 29);
+    ctx.fillText('全民排行', lay.cardX + lay.cardW * 0.5, lay.cardY + 29);
 
     const labels: Record<RankPeriod, string> = { day: '日榜', week: '周榜', all: '总榜' };
     for (const tr of this.tabRects) {
