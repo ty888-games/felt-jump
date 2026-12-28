@@ -16,8 +16,9 @@ export interface RenderViewport {
   /** 可见屏幕顶部/底部对应的世界坐标（防止超矮/超宽屏裁切 HUD 或产生屏外平台） */
   visibleTop: number;
   visibleBottom: number;
-  /** 顶部安全留白（世界坐标） */
+  /** 顶部/底部安全留白（世界坐标） */
   safeTop: number;
+  safeBottom: number;
   fontFamily: string;
 }
 
@@ -166,7 +167,13 @@ export class FeltRenderer {
     };
   }
 
-  computeViewport(canvasW: number, canvasH: number, fontFamily: string, safeTopPx = 0): RenderViewport {
+  computeViewport(
+    canvasW: number,
+    canvasH: number,
+    fontFamily: string,
+    safeTopPx = 0,
+    safeBottomPx = 0
+  ): RenderViewport {
     const scaleByW = canvasW / WORLD_W;
     const scaleByH = canvasH / WORLD_H;
     const scale = Math.min(scaleByW, scaleByH * 1.15);
@@ -174,8 +181,9 @@ export class FeltRenderer {
     const offsetY = (canvasH - WORLD_H * scale) * 0.5;
     const visibleTop = -offsetY / Math.max(scale, 0.001);
     const visibleBottom = (canvasH - offsetY) / Math.max(scale, 0.001);
-    const safeTop = Math.max(0, safeTopPx / Math.max(scale, 0.001));
-    return { canvasW, canvasH, scale, offsetX, offsetY, visibleTop, visibleBottom, safeTop, fontFamily };
+    const safeTop = visibleTop + Math.max(0, safeTopPx) / Math.max(scale, 0.001);
+    const safeBottom = visibleBottom - Math.max(0, safeBottomPx) / Math.max(scale, 0.001);
+    return { canvasW, canvasH, scale, offsetX, offsetY, visibleTop, visibleBottom, safeTop, safeBottom, fontFamily };
   }
 
   render(ctx: CanvasRenderingContext2D, game: GameEngine, vp: RenderViewport, showHud = true): void {

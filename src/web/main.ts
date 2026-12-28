@@ -55,7 +55,43 @@ const game = new GameEngine({
 let canvasW = 420;
 let canvasH = 910;
 let dpr = 1;
+let safeTopCss = 0;
+let safeBottomCss = 0;
+let xhsSafeInsetTop = 0;
+let xhsSafeInsetBottom = 0;
 let paused = false;
+
+const safeProbeEl = document.getElementById('safe-probe') as HTMLDivElement | null;
+
+function isIosTallScreen(): boolean {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  return isIOS && window.innerWidth < 600 && window.innerHeight >= 760;
+}
+
+function updateSafeInsets(): void {
+  if (window.innerWidth >= 600) {
+    safeTopCss = 0;
+    safeBottomCss = 0;
+    return;
+  }
+  let cssTop = 0;
+  let cssBottom = 0;
+  if (safeProbeEl) {
+    const cs = window.getComputedStyle(safeProbeEl);
+    cssTop = parseFloat(cs.paddingTop) || 0;
+    cssBottom = parseFloat(cs.paddingBottom) || 0;
+  }
+  const tall = isIosTallScreen();
+  if (platform.isXhs) {
+    // 小红书全屏端：叠加宿主顶部返回/胶囊条高度，确保 iPhone 刘海/灵动岛下左上角按钮完全可点
+    safeTopCss = Math.max(xhsSafeInsetTop, cssTop > 0 ? cssTop + 48 : 0, tall ? 108 : 96);
+    safeBottomCss = Math.max(xhsSafeInsetBottom, cssBottom, tall ? 24 : 8);
+  } else {
+    safeTopCss = cssTop > 0 ? cssTop + 6 : tall ? 54 : 0;
+    safeBottomCss = Math.max(cssBottom, tall ? 24 : 0);
+  }
+}
 let rafId: number | null = null;
 let lastTime = performance.now();
 
@@ -101,10 +137,11 @@ function updateStageLayout(): void {
   canvasH = Math.max(1, Math.round(rect.height * dpr));
   if (canvas.width !== canvasW) canvas.width = canvasW;
   if (canvas.height !== canvasH) canvas.height = canvasH;
+  updateSafeInsets();
 }
 
 function getViewport() {
-  const vp = renderer.computeViewport(canvasW, canvasH, FONT_FAMILY, 0);
+  const vp = renderer.computeViewport(canvasW, canvasH, FONT_FAMILY, safeTopCss * dpr, safeBottomCss * dpr);
   game.setVisibleBounds(vp.visibleTop, vp.visibleBottom);
   return vp;
 }
@@ -120,33 +157,34 @@ function clientToWorld(clientX: number, clientY: number): { x: number; y: number
   };
 }
 
-function getWardrobeBounds(vp: { safeTop: number; visibleTop: number; visibleBottom: number }) {
-  const topY = Math.max(vp.visibleTop + 62, vp.safeTop + 58);
+function getWardrobeBounds(vp: { safeTop: number; safeBottom: number; visibleTop: number; visibleBottom: number }) {
+  const topY = Math.max(vp.visibleTop + 62, vp.safeTop + 56);
+  const bottomY = Math.min(vp.visibleBottom - 10, vp.safeBottom - 10);
   return {
     x: 0,
     y: topY,
     w: WORLD_W,
-    h: Math.max(420, vp.visibleBottom - topY - 12),
+    h: Math.max(380, bottomY - topY),
     fontFamily: FONT_FAMILY,
     uiScale: 1,
   };
 }
 
-function computeUiRects(vp: { safeTop: number; visibleTop: number; visibleBottom: number }): void {
-  const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 12);
+function computeUiRects(vp: { safeTop: number; safeBottom: number; visibleTop: number; visibleBottom: number }): void {
+  const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
 
-  // 左上角：独立的「角色」与「背景」两个入口 + 精致喇叭静音按钮
-  btnRole = { x: 34, y: topY + 2, w: 64, h: 38 };
-  btnBg = { x: 104, y: topY + 2, w: 64, h: 38 };
-  btnSound = { x: 174, y: topY + 2, w: 38, h: 38 };
+  // 左上角：独立的「角色」与「背景」两个入口 + 精致喇叭静音按钮（加大热区方便刘海屏下拇指点击）
+  btnRole = { x: 34, y: topY + 2, w: 68, h: 40 };
+  btnBg = { x: 108, y: topY + 2, w: 68, h: 40 };
+  btnSound = { x: 182, y: topY + 2, w: 40, h: 40 };
 
   // 右上角计分牌下方的「榜单」入口（仅小红书且权限可用时展示）
-  btnRank = { x: WORLD_W - 16 - 78, y: topY + 56, w: 78, h: 32 };
+  btnRank = { x: WORLD_W - 16 - 78, y: topY + 56, w: 78, h: 34 };
 
-  // 主行动按钮放在画面下方，中间舞台完全敞开！
+  // 主行动按钮放在底部安全区上方，避开 iPhone Home 指示条
   const playW = 240;
   const playH = 58;
-  const playY = vp.visibleBottom - 122;
+  const playY = Math.min(vp.visibleBottom - 114, vp.safeBottom - 114);
   btnPlay = { x: (WORLD_W - playW) * 0.5, y: playY, w: playW, h: playH };
 
   // 结算态平台差异化快捷操作条
@@ -290,7 +328,8 @@ function drawOverlay(): void {
   }
 
   const isReady = game.mode === 'ready';
-  const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 12);
+  const topY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
+  const availH = Math.max(460, vp.safeBottom - topY);
   const isLightPaper =
     theme.decorStyle === 'doodle' || (theme.decorStyle === 'ink' && game.altitudeStageIndex < 3);
 
@@ -298,8 +337,8 @@ function drawOverlay(): void {
   context.textBaseline = 'middle';
 
   if (isReady) {
-    // 开放舞台风格：无弹窗底框！标题轻盈悬浮在上方天空
-    const titleY = topY + 132;
+    // 开放舞台风格：无弹窗底框！标题动态适配安全区高度，避免与刘海/按钮重叠
+    const titleY = topY + Math.min(116, Math.max(78, availH * 0.155));
     context.font = `900 54px ${FONT_FAMILY}`;
     context.lineJoin = 'round';
     context.lineWidth = 10;
@@ -324,7 +363,7 @@ function drawOverlay(): void {
     }
   } else {
     // 轻量结算信息条（无全屏大弹窗遮挡）
-    const resY = topY + 114;
+    const resY = topY + 86;
     context.font = `800 18px ${FONT_FAMILY}`;
     const headline = game.isNewBest ? '刷新最高纪录！' : '哎呀，掉出工坊啦';
     if (!isLightPaper) {
@@ -436,8 +475,8 @@ function drawOverlay(): void {
     pressedBtn === 'play'
   );
 
-  // 底部提示 / 轻反馈文字
-  const hintY = Math.min(vp.visibleBottom - 26, btnPlay.y + btnPlay.h + 32);
+  // 底部提示 / 轻反馈文字（避开 iPhone Home 指示条）
+  const hintY = Math.min(vp.safeBottom - 18, btnPlay.y + btnPlay.h + 28);
   const footText =
     statusTipTimer > 0 && statusTip ? statusTip : '拖动或方向键左右移动 · 轻点或空格发射毛线球';
   context.font = `700 13px ${FONT_FAMILY}`;
@@ -748,6 +787,9 @@ window.addEventListener('keyup', (e) => {
 });
 
 window.addEventListener('resize', updateStageLayout);
+window.addEventListener('orientationchange', () => {
+  window.setTimeout(updateStageLayout, 120);
+});
 
 document.addEventListener('visibilitychange', () => {
   paused = document.hidden;
@@ -802,5 +844,11 @@ platform
     skinManager.syncFromStorage();
     sound.syncFromStorage();
     pkChallenge = await platform.readLaunchPkSnapshot();
+    const xhsInsets = await platform.readXhsSafeInsets();
+    if (xhsInsets) {
+      xhsSafeInsetTop = xhsInsets.top;
+      xhsSafeInsetBottom = xhsInsets.bottom;
+      updateSafeInsets();
+    }
   })
   .catch(() => {});

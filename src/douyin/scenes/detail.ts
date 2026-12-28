@@ -46,7 +46,7 @@ export function createScene(): DouyinScene {
 
   function computeLayout(): void {
     if (!app) return;
-    const topY = Math.max(app.safe.top + 14, 180);
+    const topY = Math.max(app.safe.top + 18, 200);
     const leftX = Math.max(app.safe.left + 20, 56);
     btnRole = { x: leftX, y: topY, w: 130, h: 88 };
     btnBg = { x: leftX + 144, y: topY, w: 130, h: 88 };
@@ -67,7 +67,8 @@ export function createScene(): DouyinScene {
   function syncBounds(): void {
     if (!app) return;
     const safeTopPx = Math.max(0, app.safe.top * (app.canvas.height / app.H));
-    const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx);
+    const safeBottomPx = Math.max(0, (app.H - app.safe.bottom) * (app.canvas.height / app.H));
+    const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx, safeBottomPx);
     app.playGame.setVisibleBounds(vp.visibleTop, vp.visibleBottom);
   }
 
@@ -223,7 +224,8 @@ export function createScene(): DouyinScene {
       const theme = skinManager.getTheme();
       const charSkin = skinManager.getCharacter();
       const safeTopPx = Math.max(0, app.safe.top * (app.canvas.height / app.H));
-      const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx);
+      const safeBottomPx = Math.max(0, (app.H - app.safe.bottom) * (app.canvas.height / app.H));
+      const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx, safeBottomPx);
       app.renderer.render(ctx, g, vp, g.mode === 'playing');
 
       if (g.mode === 'playing') return;

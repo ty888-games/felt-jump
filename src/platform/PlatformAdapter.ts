@@ -67,6 +67,7 @@ interface XhsMiniToolApi {
     miniToolEnv?: { buildVersion?: number };
     miniToolSnapshotInfo?: string;
   }>;
+  getWindowInfo?: () => Promise<Record<string, unknown>>;
 }
 
 interface XhsGlobal {
@@ -167,6 +168,35 @@ class PlatformAdapter {
       return ver;
     } catch {
       return 0;
+    }
+  }
+
+  /** 探测小红书容器窗口安全区与宿主顶部胶囊底部位置（CSS px），不支持时返回 null */
+  async readXhsSafeInsets(): Promise<{ top: number; bottom: number } | null> {
+    if (BUILD_PLATFORM !== 'xhs') return null;
+    const mt = getXhsMiniTool();
+    if (!mt || typeof mt.getWindowInfo !== 'function') return null;
+    try {
+      const info = await mt.getWindowInfo();
+      if (!info || typeof info !== 'object') return null;
+      const safeArea = info.safeArea as { top?: number; bottom?: number } | undefined;
+      const winH = Number(info.windowHeight || info.screenHeight || 0);
+      const statusBarH = Number(info.statusBarHeight || 0);
+      const menuBtn = (info.menuButton || info.capsule || info.capsuleRect) as { bottom?: number } | undefined;
+      const navH = Number(info.navigationBarHeight || 0);
+      let top = 0;
+      if (safeArea && Number.isFinite(Number(safeArea.top))) top = Math.max(top, Number(safeArea.top));
+      if (Number.isFinite(statusBarH) && statusBarH > 0) top = Math.max(top, statusBarH);
+      if (menuBtn && Number.isFinite(Number(menuBtn.bottom))) top = Math.max(top, Number(menuBtn.bottom) + 6);
+      if (Number.isFinite(navH) && navH > 0) top = Math.max(top, statusBarH + navH);
+
+      let bottom = 0;
+      if (winH > 0 && safeArea && Number.isFinite(Number(safeArea.bottom))) {
+        bottom = Math.max(0, winH - Number(safeArea.bottom));
+      }
+      return { top, bottom };
+    } catch {
+      return null;
     }
   }
 

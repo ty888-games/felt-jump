@@ -1,8 +1,8 @@
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
-import { p as platform, s as skinManager, T as THEME_STORAGE_KEY, C as CHAR_STORAGE_KEY } from "./chunks/registry-v9PelDrq.js";
-import { c as clamp, l as lerp, a as lerpColor, r as roundRectPath, W as WORLD_W, f as formatScore, b as WORLD_H, G as GameEngine, B as BEST_SCORE_KEY, T as TOTAL_STARS_KEY } from "./chunks/GameEngine-BIjkTD6K.js";
+import { p as platform, s as skinManager, T as THEME_STORAGE_KEY, C as CHAR_STORAGE_KEY } from "./chunks/registry-Dz51O9CC.js";
+import { c as clamp, l as lerp, a as lerpColor, r as roundRectPath, W as WORLD_W, f as formatScore, b as WORLD_H, G as GameEngine, B as BEST_SCORE_KEY, T as TOTAL_STARS_KEY } from "./chunks/GameEngine-D2Cn28dR.js";
 import { createScene } from "./scenes/feed.js";
 import { createBestScore } from "./cloud-progress.js";
 import { pointerToCanvasUV } from "./pointer-coordinates.js";
@@ -391,7 +391,7 @@ class FeltRenderer {
       stageName: last2.name
     };
   }
-  computeViewport(canvasW, canvasH, fontFamily, safeTopPx = 0) {
+  computeViewport(canvasW, canvasH, fontFamily, safeTopPx = 0, safeBottomPx = 0) {
     const scaleByW = canvasW / WORLD_W;
     const scaleByH = canvasH / WORLD_H;
     const scale = Math.min(scaleByW, scaleByH * 1.15);
@@ -399,8 +399,9 @@ class FeltRenderer {
     const offsetY = (canvasH - WORLD_H * scale) * 0.5;
     const visibleTop = -offsetY / Math.max(scale, 1e-3);
     const visibleBottom = (canvasH - offsetY) / Math.max(scale, 1e-3);
-    const safeTop = Math.max(0, safeTopPx / Math.max(scale, 1e-3));
-    return { canvasW, canvasH, scale, offsetX, offsetY, visibleTop, visibleBottom, safeTop, fontFamily };
+    const safeTop = visibleTop + Math.max(0, safeTopPx) / Math.max(scale, 1e-3);
+    const safeBottom = visibleBottom - Math.max(0, safeBottomPx) / Math.max(scale, 1e-3);
+    return { canvasW, canvasH, scale, offsetX, offsetY, visibleTop, visibleBottom, safeTop, safeBottom, fontFamily };
   }
   render(ctx2, game, vp, showHud = true) {
     const theme = skinManager.getTheme();

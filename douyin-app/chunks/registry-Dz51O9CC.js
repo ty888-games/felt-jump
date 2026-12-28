@@ -39,6 +39,10 @@ class PlatformAdapter {
   async getXhsClientVersion() {
     return 0;
   }
+  /** 探测小红书容器窗口安全区与宿主顶部胶囊底部位置（CSS px），不支持时返回 null */
+  async readXhsSafeInsets() {
+    return null;
+  }
   /** 从小红书评论区 PK 卡片唤起时读取附加的挑战目标快照 */
   async readLaunchPkSnapshot() {
     return null;
@@ -126,10 +130,14 @@ class PlatformAdapter {
     this.preparedPosterDataUrl = dataUrl;
     return;
   }
+  /** 读取已预写好的临时海报路径（供 click 监听内直接调用 saveImageToPhotosAlbum，满足 JS-MEDIA-001 静态检查） */
+  getPreparedPosterPath() {
+    return this.preparedPosterPath;
+  }
   /**
-   * 同步顶层保存海报（严格遵守小红书 JS-MEDIA-001：必须在 click 监听回调同步顶层直接调用！）
+   * Web 端下载海报（小红书端的 saveImageToPhotosAlbum 已直接放在 click 监听回调顶层以通过静态审计）
    */
-  savePosterSync(fallbackDataUrl, filename, onStatus) {
+  downloadPosterWeb(fallbackDataUrl, filename, onStatus) {
     onStatus("请在当前端截图保存战绩");
   }
   /** 小红书一键发战绩笔记（postNote） */

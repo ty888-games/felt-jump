@@ -1,8 +1,8 @@
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
-import { p as pointInRect, r as roundRectPath, f as formatScore, W as WORLD_W } from "../chunks/GameEngine-BIjkTD6K.js";
-import { s as skinManager } from "../chunks/registry-v9PelDrq.js";
+import { p as pointInRect, r as roundRectPath, f as formatScore, W as WORLD_W } from "../chunks/GameEngine-D2Cn28dR.js";
+import { s as skinManager } from "../chunks/registry-Dz51O9CC.js";
 class WardrobeView {
   constructor() {
     __publicField(this, "open", false);
@@ -271,7 +271,7 @@ function createScene() {
   }
   function computeLayout() {
     if (!app) return;
-    const topY = Math.max(app.safe.top + 14, 180);
+    const topY = Math.max(app.safe.top + 18, 200);
     const leftX = Math.max(app.safe.left + 20, 56);
     btnRole = { x: leftX, y: topY, w: 130, h: 88 };
     btnBg = { x: leftX + 144, y: topY, w: 130, h: 88 };
@@ -289,7 +289,8 @@ function createScene() {
   function syncBounds() {
     if (!app) return;
     const safeTopPx = Math.max(0, app.safe.top * (app.canvas.height / app.H));
-    const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx);
+    const safeBottomPx = Math.max(0, (app.H - app.safe.bottom) * (app.canvas.height / app.H));
+    const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx, safeBottomPx);
     app.playGame.setVisibleBounds(vp.visibleTop, vp.visibleBottom);
   }
   return {
@@ -436,7 +437,8 @@ function createScene() {
       const theme = skinManager.getTheme();
       const charSkin = skinManager.getCharacter();
       const safeTopPx = Math.max(0, app.safe.top * (app.canvas.height / app.H));
-      const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx);
+      const safeBottomPx = Math.max(0, (app.H - app.safe.bottom) * (app.canvas.height / app.H));
+      const vp = app.renderer.computeViewport(app.canvas.width, app.canvas.height, app.font, safeTopPx, safeBottomPx);
       app.renderer.render(ctx, g, vp, g.mode === "playing");
       if (g.mode === "playing") return;
       app.applyDesignTransform(ctx);
