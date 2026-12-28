@@ -125,8 +125,8 @@ class PlatformAdapter {
   private preparedPosterPath: string | null = null;
   private preparedPosterDataUrl: string | null = null;
 
-  // 小红书榜单状态与 45s 缓存（防 2009 限频）
-  private xhsRankDisabled = false;
+  // 小红书榜单状态与 45s 缓存（防 2009 限频）；仅在未授权时静默后台上报，绝不隐藏排行榜入口
+  private xhsRankAuthDeclined = false;
   private rankCache = new Map<RankPeriod, { at: number; snap: RankSnapshot }>();
   private xhsClientVersion = 0;
 
@@ -140,10 +140,9 @@ class PlatformAdapter {
     return BUILD_PLATFORM === 'douyin';
   }
 
-  /** 是否应该展示「榜单」入口（仅小红书且未被判定未授权） */
+  /** 是否应该展示「全民排行」入口（仅小红书且客户端版本支持；未授权时绝不隐藏，下次点击可重新拉起授权） */
   canShowRankBoard(): boolean {
     if (BUILD_PLATFORM !== 'xhs') return false;
-    if (this.xhsRankDisabled) return false;
     const mt = getXhsMiniTool();
     if (!mt || typeof mt.getRankList !== 'function') return false;
     if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9510) return false;
@@ -509,9 +508,10 @@ class PlatformAdapter {
     }
   }
 
-  /** 小红书 9.51+ 提交排行榜成绩（限制 ±1,000,000，防 1004） */
-  async submitXhsScore(score: number): Promise<void> {
-    if (BUILD_PLATFORM !== 'xhs' || this.xhsRankDisabled) return;
+  /** 小红书 9.51+ 提交排行榜成绩（限制 ±1,000,000，防 1004）；未授权时默认静默跳过后台上报，不打扰玩家 */
+  async submitXhsScore(score: number, force = false): Promise<void> {
+    if (BUILD_PLATFORM !== 'xhs') return;
+    if (!force && this.xhsRankAuthDeclined) return;
     const mt = getXhsMiniTool();
     if (!mt || typeof mt.submitScore !== 'function') return;
     if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9510) return;
@@ -519,20 +519,21 @@ class PlatformAdapter {
     if (clamped <= 0) return;
     try {
       await mt.submitScore({ board: 1, score: clamped });
+      this.xhsRankAuthDeclined = false;
       this.rankCache.clear();
     } catch (err) {
       const code = (err as { errCode?: number } | null)?.errCode;
-      if (code === 1005) this.xhsRankDisabled = true;
+      if (code === 1005) this.xhsRankAuthDeclined = true;
     }
   }
 
-  /** 小红书 9.51+ 读取排行榜与个人排名（内置 45s 缓存防 2009 限频） */
-  async fetchXhsRank(period: RankPeriod, force = false): Promise<RankSnapshot> {
-    if (BUILD_PLATFORM !== 'xhs' || this.xhsRankDisabled) {
+  /** 小红书 9.51+ 读取排行榜与个人排名（仅缓存 ok 态 45s 防 2009 限频；未授权每次点击都重新请求拉起授权） */
+  async fetchXhsRank(period: RankPeriod, force = false, pendingBestScore = 0): Promise<RankSnapshot> {
+    if (BUILD_PLATFORM !== 'xhs') {
       return { status: 'unauthorized', list: [], myStatus: 'UNKNOWN', myRank: null, myScore: null, message: '暂未开通榜单' };
     }
     const cached = this.rankCache.get(period);
-    if (!force && cached && Date.now() - cached.at < RANK_CACHE_TTL_MS) {
+    if (!force && cached && cached.snap.status === 'ok' && Date.now() - cached.at < RANK_CACHE_TTL_MS) {
       return cached.snap;
     }
     const mt = getXhsMiniTool();
@@ -541,6 +542,7 @@ class PlatformAdapter {
     }
     try {
       const boardRes = await mt.getRankList({ board: 1, period });
+      this.xhsRankAuthDeclined = false;
       const list: RankEntry[] = (boardRes?.data ?? []).map((item) => ({
         rank: item.rank,
         score: item.score,
@@ -557,14 +559,18 @@ class PlatformAdapter {
           myScore = my.score ?? null;
         }
       }
+      // 授权通过后若本地有更高未上榜成绩，顺手补传一次
+      if (pendingBestScore > 0 && (myScore === null || pendingBestScore > myScore)) {
+        void this.submitXhsScore(pendingBestScore, true);
+      }
       const snap: RankSnapshot = { status: 'ok', list, myStatus, myRank, myScore };
       this.rankCache.set(period, { at: Date.now(), snap });
       return snap;
     } catch (err) {
       const code = (err as { errCode?: number } | null)?.errCode;
       if (code === 1005) {
-        this.xhsRankDisabled = true;
-        return { status: 'unauthorized', list: [], myStatus: 'UNKNOWN', myRank: null, myScore: null, message: '未开启榜单授权' };
+        this.xhsRankAuthDeclined = true;
+        return { status: 'unauthorized', list: [], myStatus: 'UNKNOWN', myRank: null, myScore: null, message: '未开启排行榜授权' };
       }
       if (code === 2002) {
         return { status: 'unready', list: [], myStatus: 'UNKNOWN', myRank: null, myScore: null, message: '榜单正在准备中…' };

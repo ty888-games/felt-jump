@@ -574,7 +574,7 @@ function handleButtonAction(btn: ButtonId): void {
   if (btn === 'rank') {
     sound.play('click');
     wardrobe.toggle(false);
-    rankBoard.show();
+    rankBoard.show(game.bestScore);
     return;
   }
   if (btn === 'note') {

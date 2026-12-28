@@ -13,13 +13,17 @@ export class RankBoardView {
   loading = false;
   snap: RankSnapshot | null = null;
   private tabRects: Array<{ period: RankPeriod; rect: HitRect }> = [];
+  private retryRect: HitRect = { x: 0, y: 0, w: 0, h: 0 };
   private closeRect: HitRect = { x: 0, y: 0, w: 0, h: 0 };
   private pressedId = '';
+  private pendingBestScore = 0;
 
-  show(): void {
+  show(bestScore = 0): void {
     this.open = true;
     this.pressedId = '';
-    void this.load(this.period);
+    this.pendingBestScore = bestScore;
+    const needForce = !this.snap || this.snap.status !== 'ok';
+    void this.load(this.period, needForce);
   }
 
   hide(): void {
@@ -31,7 +35,7 @@ export class RankBoardView {
     this.period = period;
     this.loading = true;
     try {
-      this.snap = await platform.fetchXhsRank(period, force);
+      this.snap = await platform.fetchXhsRank(period, force, this.pendingBestScore);
     } finally {
       this.loading = false;
     }
@@ -51,6 +55,14 @@ export class RankBoardView {
       rect: { x: cardX + 16 + i * (tabW + tabGap), y: tabY, w: tabW, h: 36 },
     }));
     this.closeRect = { x: cardX + (cardW - 180) * 0.5, y: cardY + cardH - 58, w: 180, h: 44 };
+    const listTop = tabY + 50;
+    const listBottom = this.closeRect.y - 54;
+    this.retryRect = {
+      x: cardX + (cardW - 176) * 0.5,
+      y: (listTop + listBottom) * 0.5 + 8,
+      w: 176,
+      h: 44,
+    };
     return { cardX, cardY, cardW, cardH, tabY };
   }
 
@@ -59,6 +71,7 @@ export class RankBoardView {
     this.computeLayout(x, y, w, h);
     const hitTab = this.tabRects.find((t) => pointInRect(px, py, t.rect));
     if (hitTab) this.pressedId = `tab:${hitTab.period}`;
+    else if (this.snap?.status === 'unauthorized' && pointInRect(px, py, this.retryRect)) this.pressedId = 'retry';
     else if (pointInRect(px, py, this.closeRect)) this.pressedId = 'close';
     else this.pressedId = '';
     return true;
@@ -74,12 +87,17 @@ export class RankBoardView {
       onClick?.();
       return true;
     }
+    if (p === 'retry' && this.snap?.status === 'unauthorized' && pointInRect(px, py, this.retryRect)) {
+      onClick?.();
+      void this.load(this.period, true);
+      return true;
+    }
     if (p.startsWith('tab:')) {
       const next = p.slice(4) as RankPeriod;
       const hit = this.tabRects.find((t) => t.period === next && pointInRect(px, py, t.rect));
       if (hit) {
         onClick?.();
-        void this.load(next);
+        void this.load(next, this.snap?.status !== 'ok');
       }
     }
     return true;
@@ -130,6 +148,28 @@ export class RankBoardView {
       ctx.fillStyle = theme.tagSubText;
       ctx.font = `700 15px ${fontFamily}`;
       ctx.fillText('正在读取榜单…', lay.cardX + lay.cardW * 0.5, (listTop + listBottom) * 0.5);
+    } else if (this.snap?.status === 'unauthorized') {
+      const midY = (listTop + listBottom) * 0.5;
+      ctx.fillStyle = theme.tagText;
+      ctx.font = `800 15px ${fontFamily}`;
+      ctx.fillText('需授权头像和昵称', lay.cardX + lay.cardW * 0.5, midY - 34);
+      ctx.fillStyle = theme.tagSubText;
+      ctx.font = `700 13px ${fontFamily}`;
+      ctx.fillText('才能查看全民排行并上传成绩', lay.cardX + lay.cardW * 0.5, midY - 12);
+      renderer.drawFeltButton(
+        ctx,
+        this.retryRect.x,
+        this.retryRect.y,
+        this.retryRect.w,
+        this.retryRect.h,
+        '授权并查看',
+        '#ffc93c',
+        '#c26d0f',
+        '#5c2f00',
+        fontFamily,
+        15,
+        this.pressedId === 'retry'
+      );
     } else if (!this.snap || this.snap.status !== 'ok') {
       ctx.fillStyle = theme.tagSubText;
       ctx.font = `700 14px ${fontFamily}`;
