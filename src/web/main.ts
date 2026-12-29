@@ -37,7 +37,7 @@ const game = new GameEngine({
   onSound: (key) => sound.play(key),
   onVibrate: (kind) => platform.vibrate(kind),
   onScore: (score, best, isNewBest) => {
-    platform.setCloseRetention(false);
+    platform.setCloseRetention(platform.canRewardAuthor());
     const stageName = renderer.sampleAltitude(skinManager.getTheme(), game.maxHeight).stageName;
     cachedPosterUrl = generateResultPoster(renderer, {
       score,
@@ -102,11 +102,12 @@ let rafId: number | null = null;
 let lastTime = performance.now();
 
 // 交互按钮命中矩形（世界坐标）
-type ButtonId = '' | 'play' | 'role' | 'bg' | 'sound' | 'rank' | 'friendRank' | 'save' | 'note' | 'pk';
+type ButtonId = '' | 'play' | 'role' | 'bg' | 'sound' | 'reward' | 'rank' | 'friendRank' | 'save' | 'note' | 'pk';
 let btnPlay: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnRole: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnBg: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnSound: HitRect = { x: 0, y: 0, w: 0, h: 0 };
+let btnReward: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnRank: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnFriendRank: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnSave: HitRect = { x: 0, y: 0, w: 0, h: 0 };
@@ -187,10 +188,11 @@ function computeUiRects(vp: {
   const topBarY = vp.visibleTop + Math.max(12, (topBarCss * dpr) / Math.max(vp.scale, 0.001));
   const hudTopY = Math.max(vp.visibleTop + 14, vp.safeTop + 8);
 
-  // 左上角：与小红书右侧胶囊水平齐平的双入口 + 静音（左起 x=16，右端 x=194 绝不碰右侧胶囊）
+  // 左上角：与小红书右侧胶囊水平齐平的双入口 + 静音 + 赞赏（右端 x=266，距右侧胶囊留足间距）
   btnRole = { x: 16, y: topBarY, w: 64, h: 36 };
   btnBg = { x: 86, y: topBarY, w: 64, h: 36 };
   btnSound = { x: 156, y: topBarY, w: 38, h: 36 };
+  btnReward = { x: 200, y: topBarY, w: 66, h: 36 };
 
   // 主行动按钮放在底部安全区上方，避开 iPhone Home 指示条
   const playW = 240;
@@ -289,6 +291,18 @@ function drawTopLeftControls(vp: { safeTop: number; visibleTop: number }): void 
       sound.isEnabled(),
       theme.tagText
     );
+    if (platform.canRewardAuthor()) {
+      renderer.drawRewardButton(
+        context,
+        btnReward.x,
+        btnReward.y,
+        btnReward.w,
+        btnReward.h,
+        '赞赏',
+        FONT_FAMILY,
+        pressedBtn === 'reward'
+      );
+    }
   } else {
     // 局内左上角紧挨星星卡片右侧放置静音开关，避开顶部胶囊
     const sr = getPlayingSoundRect(vp);
@@ -545,6 +559,7 @@ function hitButtons(wx: number, wy: number): ButtonId {
   if (game.mode !== 'playing') {
     if (pointInRect(wx, wy, btnRole)) return 'role';
     if (pointInRect(wx, wy, btnBg)) return 'bg';
+    if (platform.canRewardAuthor() && pointInRect(wx, wy, btnReward)) return 'reward';
     if (!wardrobe.open && !rankBoard.open) {
       if (platform.canShowRankBoard() && pointInRect(wx, wy, btnRank)) return 'rank';
       if (platform.canShowFriendRank() && pointInRect(wx, wy, btnFriendRank)) return 'friendRank';
@@ -600,6 +615,14 @@ function handleButtonAction(btn: ButtonId): void {
     sound.play('click');
     wardrobe.toggle(false);
     rankBoard.show(game.bestScore, (msg) => showStatusTip(msg));
+    return;
+  }
+  if (btn === 'reward') {
+    sound.play('click');
+    platform.vibrate('light');
+    void platform.rewardAuthor().then((msg) => {
+      if (msg) showStatusTip(msg);
+    });
     return;
   }
   if (btn === 'friendRank') {

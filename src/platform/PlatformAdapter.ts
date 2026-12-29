@@ -54,6 +54,7 @@ interface XhsMiniToolApi {
     saveToAlbum?: boolean;
   }) => Promise<{ routed?: boolean; savedToAlbum?: boolean; albumFailReason?: string }>;
   setCloseRetentionEnabled?: (opts: { enabled: boolean }) => Promise<{ errMsg?: string }>;
+  rewardAuthor?: () => Promise<{ errMsg?: string }>;
   submitScore?: (opts: { board?: number; score: number }) => Promise<{ score: number }>;
   getRankList?: (opts: {
     board?: number;
@@ -143,6 +144,7 @@ class PlatformAdapter {
   private xhsClientVersion = 0;
   private friendRankOpening = false;
   private lastFriendRankScore = 0;
+  private rewardPending = false;
 
   get isWeb(): boolean {
     return BUILD_PLATFORM === 'web';
@@ -413,6 +415,35 @@ class PlatformAdapter {
       }
     } catch {
       // 忽略
+    }
+  }
+
+  /** 是否支持小红书 9.53.3+ 赞赏能力（rewardAuthor） */
+  canRewardAuthor(): boolean {
+    if (BUILD_PLATFORM !== 'xhs') return false;
+    const mt = getXhsMiniTool();
+    if (!mt || typeof mt.rewardAuthor !== 'function') return false;
+    if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9533) return false;
+    return true;
+  }
+
+  /** 调起小红书官方赞赏面板（无业务参数，不据 rewardAuthor:ok 推断实际支付金额） */
+  async rewardAuthor(): Promise<string> {
+    if (BUILD_PLATFORM !== 'xhs') return '仅小红书端支持赞赏';
+    const mt = getXhsMiniTool();
+    if (!mt || typeof mt.rewardAuthor !== 'function') return '当前版本暂不支持赞赏';
+    if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9533) return '请升级小红书至 9.53.3+';
+    if (this.rewardPending) return '';
+    this.rewardPending = true;
+    try {
+      await mt.rewardAuthor();
+      return '感谢你的赞赏支持！';
+    } catch {
+      return '当前暂未打开赞赏面板';
+    } finally {
+      window.setTimeout(() => {
+        this.rewardPending = false;
+      }, 1500);
     }
   }
 

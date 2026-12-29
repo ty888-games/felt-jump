@@ -2583,4 +2583,67 @@ export class FeltRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w * 0.5 + 10, y + dy + h * 0.5 + 1);
   }
+
+  /**
+   * 温暖珊瑚粉「赞赏」胶囊按钮（左侧矢量爱心图标 + 奶油白缝线描边）
+   */
+  drawRewardButton(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    fontFamily: string,
+    pressed = false
+  ): void {
+    const dy = pressed ? 2 : 0;
+    const r = h * 0.5;
+
+    ctx.fillStyle = '#b32e3c';
+    roundRectPath(ctx, x, y + 3.5, w, h, r);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(x, y + dy, x, y + dy + h);
+    grad.addColorStop(0, '#ff8882');
+    grad.addColorStop(0.55, '#f26269');
+    grad.addColorStop(1, '#e84f5b');
+    ctx.fillStyle = grad;
+    roundRectPath(ctx, x, y + dy, w, h, r);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    roundRectPath(ctx, x + 7, y + dy + 3.5, w - 14, Math.max(5, h * 0.22), 5);
+    ctx.fill();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 248, 240, 0.72)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 3]);
+    roundRectPath(ctx, x + 4, y + dy + 4, w - 8, h - 8, r - 3.5);
+    ctx.stroke();
+    ctx.restore();
+
+    // 左侧精致矢量爱心
+    const hx = x + 17;
+    const hy = y + dy + h * 0.5 + 0.5;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.fillStyle = '#fff5e6';
+    ctx.beginPath();
+    ctx.moveTo(0, 5.2);
+    ctx.bezierCurveTo(-7, 1, -7.2, -5.8, -3.2, -6.2);
+    ctx.bezierCurveTo(-1.1, -6.4, 0, -4.6, 0, -3.6);
+    ctx.bezierCurveTo(0, -4.6, 1.1, -6.4, 3.2, -6.2);
+    ctx.bezierCurveTo(7.2, -5.8, 7, 1, 0, 5.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#fffaf4';
+    ctx.font = `900 ${Math.round(h * 0.36)}px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w * 0.5 + 8, y + dy + h * 0.5 + 0.5);
+  }
 }
