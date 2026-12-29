@@ -63,6 +63,18 @@ interface XhsMiniToolApi {
     board?: number;
     period?: RankPeriod;
   }) => Promise<{ status: string; rank: number | null; score: number | null }>;
+  setImRankData?: (opts: {
+    dataType: 0;
+    value: string;
+    display?: string;
+  }) => Promise<{ errMsg?: string }>;
+  getImRankList?: (opts: {
+    dataType: 0;
+    rankType: 'week' | 'month' | 'all';
+    relationType?: 'friend';
+    rankTitle?: string;
+    suffix?: string;
+  }) => Promise<{ errMsg?: string }>;
   getLaunchOptions?: () => Promise<{
     miniToolEnv?: { buildVersion?: number };
     miniToolSnapshotInfo?: string;
@@ -129,6 +141,8 @@ class PlatformAdapter {
   private xhsRankAuthDeclined = false;
   private rankCache = new Map<RankPeriod, { at: number; snap: RankSnapshot }>();
   private xhsClientVersion = 0;
+  private friendRankOpening = false;
+  private lastFriendRankScore = 0;
 
   get isWeb(): boolean {
     return BUILD_PLATFORM === 'web';
@@ -146,6 +160,15 @@ class PlatformAdapter {
     const mt = getXhsMiniTool();
     if (!mt || typeof mt.getRankList !== 'function') return false;
     if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9510) return false;
+    return true;
+  }
+
+  /** 是否支持小红书 9.61+ 原生「好友榜」（平台半层展示互关好友真实头像与成绩） */
+  canShowFriendRank(): boolean {
+    if (BUILD_PLATFORM !== 'xhs') return false;
+    const mt = getXhsMiniTool();
+    if (!mt || typeof mt.getImRankList !== 'function') return false;
+    if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9610) return false;
     return true;
   }
 
@@ -576,6 +599,48 @@ class PlatformAdapter {
         return { status: 'unready', list: [], myStatus: 'UNKNOWN', myRank: null, myScore: null, message: '榜单正在准备中…' };
       }
       return { status: 'error', list: [], myStatus: 'UNKNOWN', myRank: null, myScore: null, message: '暂时无法读取榜单' };
+    }
+  }
+
+  /** 小红书 9.61+ 上报好友榜成绩（写分不弹授权窗，仅刷新纪录时上报） */
+  async submitXhsFriendRankScore(score: number): Promise<void> {
+    if (BUILD_PLATFORM !== 'xhs') return;
+    const mt = getXhsMiniTool();
+    if (!mt || typeof mt.setImRankData !== 'function') return;
+    if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9610) return;
+    const clamped = Math.max(-1_000_000, Math.min(1_000_000, Math.floor(score)));
+    if (clamped <= 0 || clamped <= this.lastFriendRankScore) return;
+    try {
+      await mt.setImRankData({ dataType: 0, value: String(clamped) });
+      this.lastFriendRankScore = clamped;
+    } catch {
+      // 写分失败静默忽略，不影响核心游玩
+    }
+  }
+
+  /** 小红书 9.61+ 拉起平台原生好友榜半屏弹窗（自带互关好友真实头像） */
+  async openXhsFriendRank(): Promise<string> {
+    if (BUILD_PLATFORM !== 'xhs') return '仅小红书端支持好友榜';
+    const mt = getXhsMiniTool();
+    if (!mt || typeof mt.getImRankList !== 'function') return '当前版本暂不支持好友榜';
+    if (this.xhsClientVersion > 0 && this.xhsClientVersion < 9610) return '请升级小红书至 9.61+ 查看好友榜';
+    if (this.friendRankOpening) return '';
+    this.friendRankOpening = true;
+    try {
+      await mt.getImRankList({
+        dataType: 0,
+        rankType: 'all',
+        relationType: 'friend',
+        rankTitle: '好友排行榜',
+        suffix: '分',
+      });
+      return '';
+    } catch {
+      return '未能打开好友榜，请稍后再试';
+    } finally {
+      window.setTimeout(() => {
+        this.friendRankOpening = false;
+      }, 800);
     }
   }
 }

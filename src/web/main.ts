@@ -49,6 +49,7 @@ const game = new GameEngine({
     });
     platform.preparePosterTempFile(cachedPosterUrl);
     void platform.submitXhsScore(score);
+    void platform.submitXhsFriendRankScore(score);
   },
 });
 
@@ -101,12 +102,13 @@ let rafId: number | null = null;
 let lastTime = performance.now();
 
 // 交互按钮命中矩形（世界坐标）
-type ButtonId = '' | 'play' | 'role' | 'bg' | 'sound' | 'rank' | 'save' | 'note' | 'pk';
+type ButtonId = '' | 'play' | 'role' | 'bg' | 'sound' | 'rank' | 'friendRank' | 'save' | 'note' | 'pk';
 let btnPlay: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnRole: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnBg: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnSound: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnRank: HitRect = { x: 0, y: 0, w: 0, h: 0 };
+let btnFriendRank: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnSave: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnNote: HitRect = { x: 0, y: 0, w: 0, h: 0 };
 let btnPk: HitRect = { x: 0, y: 0, w: 0, h: 0 };
@@ -196,12 +198,20 @@ function computeUiRects(vp: {
   const playY = Math.min(vp.visibleBottom - 114, vp.safeBottom - 114);
   btnPlay = { x: (WORLD_W - playW) * 0.5, y: playY, w: playW, h: playH };
 
-  // 「全民排行」金色醒目入口（仅小红书且权限可用时展示）
-  if (game.mode === 'over') {
-    const resY = hudTopY + 72;
-    btnRank = { x: (WORLD_W - 190) * 0.5, y: resY + 124, w: 190, h: 40 };
+  // 「全民排行」金色醒目入口 + 9.61+ 原生「好友榜」（仅小红书且可用时展示）
+  const hasFriend = platform.canShowFriendRank();
+  const rankRowY = game.mode === 'over' ? hudTopY + 72 + 124 : playY - 56;
+  const rankH = game.mode === 'over' ? 40 : 44;
+  if (hasFriend) {
+    const rw = 162;
+    const fw = 122;
+    const gap = 10;
+    const sx = (WORLD_W - (rw + fw + gap)) * 0.5;
+    btnRank = { x: sx, y: rankRowY, w: rw, h: rankH };
+    btnFriendRank = { x: sx + rw + gap, y: rankRowY, w: fw, h: rankH };
   } else {
-    btnRank = { x: (WORLD_W - 190) * 0.5, y: playY - 56, w: 190, h: 44 };
+    btnRank = { x: (WORLD_W - 190) * 0.5, y: rankRowY, w: 190, h: rankH };
+    btnFriendRank = { x: 0, y: 0, w: 0, h: 0 };
   }
 
   // 结算态平台差异化快捷操作条
@@ -305,19 +315,33 @@ function drawTopLeftControls(vp: { safeTop: number; visibleTop: number }): void 
     );
   }
 
-  // 小红书「全民排行」金色醒目入口（仅可用时展示）
-  if (game.mode !== 'playing' && !wardrobe.open && !rankBoard.open && platform.canShowRankBoard()) {
-    renderer.drawRankCtaButton(
-      context,
-      btnRank.x,
-      btnRank.y,
-      btnRank.w,
-      btnRank.h,
-      '全民排行',
-      game.time,
-      FONT_FAMILY,
-      pressedBtn === 'rank'
-    );
+  // 小红书「全民排行」金色醒目入口 + 原生「好友榜」（仅可用时展示）
+  if (game.mode !== 'playing' && !wardrobe.open && !rankBoard.open) {
+    if (platform.canShowRankBoard()) {
+      renderer.drawRankCtaButton(
+        context,
+        btnRank.x,
+        btnRank.y,
+        btnRank.w,
+        btnRank.h,
+        '全民排行',
+        game.time,
+        FONT_FAMILY,
+        pressedBtn === 'rank'
+      );
+    }
+    if (platform.canShowFriendRank()) {
+      renderer.drawFriendRankButton(
+        context,
+        btnFriendRank.x,
+        btnFriendRank.y,
+        btnFriendRank.w,
+        btnFriendRank.h,
+        '好友榜',
+        FONT_FAMILY,
+        pressedBtn === 'friendRank'
+      );
+    }
   }
 }
 
@@ -523,6 +547,7 @@ function hitButtons(wx: number, wy: number): ButtonId {
     if (pointInRect(wx, wy, btnBg)) return 'bg';
     if (!wardrobe.open && !rankBoard.open) {
       if (platform.canShowRankBoard() && pointInRect(wx, wy, btnRank)) return 'rank';
+      if (platform.canShowFriendRank() && pointInRect(wx, wy, btnFriendRank)) return 'friendRank';
       if (pointInRect(wx, wy, btnPlay)) return 'play';
       if (game.mode === 'over') {
         if (pointInRect(wx, wy, btnSave)) return 'save';
@@ -574,7 +599,15 @@ function handleButtonAction(btn: ButtonId): void {
   if (btn === 'rank') {
     sound.play('click');
     wardrobe.toggle(false);
-    rankBoard.show(game.bestScore);
+    rankBoard.show(game.bestScore, (msg) => showStatusTip(msg));
+    return;
+  }
+  if (btn === 'friendRank') {
+    sound.play('click');
+    platform.vibrate('light');
+    void platform.openXhsFriendRank().then((msg) => {
+      if (msg) showStatusTip(msg);
+    });
     return;
   }
   if (btn === 'note') {

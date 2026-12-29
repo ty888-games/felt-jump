@@ -2515,4 +2515,72 @@ export class FeltRenderer {
     ctx.textBaseline = 'middle';
     ctx.fillText('冲榜', bx + badgeW * 0.5, by + badgeH * 0.5 + 0.5);
   }
+
+  /**
+   * 清新天蓝「好友榜」按钮（双人剪影矢量图标 + 奶油白缝线描边）
+   */
+  drawFriendRankButton(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    fontFamily: string,
+    pressed = false
+  ): void {
+    const dy = pressed ? 2.5 : 0;
+    const r = h * 0.5;
+
+    ctx.fillStyle = '#1a61a8';
+    roundRectPath(ctx, x, y + 4, w, h, r);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(x, y + dy, x, y + dy + h);
+    grad.addColorStop(0, '#62c6f8');
+    grad.addColorStop(0.55, '#3aa5ea');
+    grad.addColorStop(1, '#2c8ee0');
+    ctx.fillStyle = grad;
+    roundRectPath(ctx, x, y + dy, w, h, r);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    roundRectPath(ctx, x + 8, y + dy + 4, w - 16, Math.max(6, h * 0.22), 6);
+    ctx.fill();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 251, 240, 0.78)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4.5, 3]);
+    roundRectPath(ctx, x + 4.5, y + dy + 4.5, w - 9, h - 9, r - 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 左侧双人剪影图标
+    const ix = x + 26;
+    const iy = y + dy + h * 0.5;
+    ctx.save();
+    ctx.translate(ix, iy);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.arc(5, -5, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(5, 5.5, 5.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-2.5, -4, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-2.5, 7, 6.6, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${Math.round(h * 0.38)}px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w * 0.5 + 10, y + dy + h * 0.5 + 1);
+  }
 }
